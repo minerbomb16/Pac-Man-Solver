@@ -1,0 +1,10 @@
+[project]
+name = "pacman-rl"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "ale-py>=0.12.1",
+    "gymnasium>=1.4.0",
+    "numpy>=2.5.5",
+    "torch>=2.16.0",
+]

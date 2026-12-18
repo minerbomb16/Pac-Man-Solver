@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pacman RL — instrukcja kodu (DQN + A2C, Gymnasium / ALE, uv)</title>
+<style>
+  :root {
+    --bg: #f6f7fb;
+    --card: #ffffff;
+    --ink: #1c2333;
+    --muted: #5b6478;
+    --line: #dfe4ee;
+    --accent: #ffcd00;
+    --accent-dark: #8a6d00;
+    --blue: #2457d6;
+    --blue-soft: #eaf0ff;
+    --code-bg: #131a2a;
+    --code-ink: #e8edf7;
+    --ok: #0f7a4f;
+    --warn-bg: #fff7db;
+    --warn-line: #e9c95c;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.65 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  }
+  header.hero {
+    background: linear-gradient(135deg, #10182e 0%, #1b2d5c 55%, #274b9f 100%);
+    color: #fff;
+    padding: 46px 20px 34px;
+    border-bottom: 6px solid var(--accent);
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  .badge {
+    display: inline-block;
+    background: var(--accent);
+    color: #1a1a1a;
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  h1 { margin: 14px 0 8px; font-size: clamp(28px, 4.5vw, 42px); line-height: 1.15; }
+  .lead { margin: 0; color: #d7e2ff; font-size: 18px; max-width: 820px; }
+  .hero-meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+  .chip {
+    background: rgba(255,255,255,.12);
+    border: 1px solid rgba(255,255,255,.25);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 13px;
+    color: #eef3ff;
+  }
+  main { padding: 28px 20px 60px; }
+  .layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 26px; align-items: start; }
+  nav.toc {
+    position: sticky; top: 16px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px 14px;
+    box-shadow: 0 4px 18px rgba(20,30,60,.05);
+    font-size: 14px;
+  }
+  nav.toc strong { display: block; margin: 0 0 8px 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  nav.toc a { display: block; color: var(--ink); text-decoration: none; padding: 5px 8px; border-radius: 8px; }
+  nav.toc a:hover { background: var(--blue-soft); color: var(--blue); }
+  .content { min-width: 0; }
+  section.card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 22px 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 18px rgba(20,30,60,.04);
+  }
+  h2 { margin: 0 0 12px; font-size: 23px; line-height: 1.25; display: flex; gap: 10px; align-items: baseline; }
+  h2 .num {
+    flex: 0 0 auto; display: inline-grid; place-items: center;
+    width: 30px; height: 30px; border-radius: 9px;
+    background: var(--accent); color: #1a1a1a; font-size: 15px; font-weight: 800;
+  }
+  h3 { margin: 22px 0 8px; font-size: 17px; }
+  p { margin: 8px 0; }
+  ul, ol { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  a { color: var(--blue); }
+  code {
+    font-family: "Cascadia Code", "Consolas", "SFMono-Regular", Menlo, monospace;
+    font-size: .92em;
+    background: #eef1f7;
+    border: 1px solid #dde3ee;
+    border-radius: 5px;
+    padding: 1px 5px;
+    overflow-wrap: anywhere;
+  }
+  pre {
+    margin: 12px 0;
+    background: var(--code-bg);
+    color: var(--code-ink);
+    border-radius: 10px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font: 13.5px/1.55 "Cascadia Code", "Consolas", "SFMono-Regular", Menlo, monospace;
+  }
+  pre code { background: transparent; border: 0; border-radius: 0; padding: 0; color: inherit; font-size: inherit; }
+  .table-wrap { overflow-x: auto; margin: 12px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { background: #f0f3fa; font-size: 13px; letter-spacing: .02em; }
+  tr:last-child td { border-bottom: 0; }
+  .note, .warn, .ok {
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin: 14px 0;
+    border: 1px solid var(--line);
+    background: #f8faff;
+  }
+  .warn { background: var(--warn-bg); border-color: var(--warn-line); }
+  .ok { background: #eefaf4; border-color: #b6e3cf; }
+  .note strong, .warn strong, .ok strong { display: block; margin-bottom: 2px; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 12px 0; }
+  .mini {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 16px;
+    background: #fbfcff;
+  }
+  .mini h3 { margin: 0 0 6px; }
+  .tag {
+    display: inline-block; font-size: 12px; font-weight: 700;
+    border-radius: 6px; padding: 2px 7px; margin-right: 6px;
+    background: var(--blue-soft); color: var(--blue);
+    vertical-align: 1px;
+  }
+  .tag.yellow { background: #fff2bf; color: var(--accent-dark); }
+  .formula {
+    background: #f4f7ff;
+    border: 1px solid #d6e1fb;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin: 12px 0;
+    font-family: "Cascadia Code", "Consolas", monospace;
+    font-size: 14px;
+    overflow-x: auto;
+  }
+  footer { color: var(--muted); font-size: 13px; text-align: center; padding: 10px 20px 40px; }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+    nav.toc { position: static; }
+    .grid2 { grid-template-columns: 1fr; }
+  }
+  @media print {
+    body { background: #fff; }
+    header.hero { background: #1b2d5c !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    nav.toc { display: none; }
+    .layout { display: block; }
+    section.card { box-shadow: none; break-inside: avoid; }
+    pre { white-space: pre-wrap; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="badge">ZMUM · projekt zespołowy 2026/2027</span>
+    <h1>Pacman RL — instrukcja kodu</h1>
+    <p class="lead">Minimalna implementacja uczenia przez wzmacnianie w środowisku <strong>ALE/Pacman-v5</strong> (Gymnasium) z dwoma algorytmami różnych klas: <strong>DQN</strong> i <strong>A2C</strong>. Zarządzanie wersją Pythona i zależnościami: <strong>uv</strong>.</p>
+    <div class="hero-meta">
+      <span class="chip">Python 3.12 (pin w <code style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.3)">.python-version</code>)</span>
+      <span class="chip">gymnasium + ale-py + torch + numpy</span>
+      <span class="chip">1 plik kodu: <code style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.3)">train.py</code></span>
+      <span class="chip">3 tryby: <code style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.3)">--algo dqn</code>, <code style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.3)">--algo a2c</code>, <code style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.3)">--play</code></span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap layout">
+    <nav class="toc" aria-label="Spis treści">
+      <strong>Spis treści</strong>
+      <a href="#zgodnosc">1. Zgodność z PDF</a>
+      <a href="#srodowisko">2. Środowisko</a>
+      <a href="#pliki">3. Pliki projektu</a>
+      <a href="#start">4. Szybki start (uv)</a>
+      <a href="#cli">5. Parametry CLI</a>
+      <a href="#algorytmy">6. Jak działa kod</a>
+      <a href="#logi">7. Logi i checkpointy</a>
+      <a href="#porownanie">8. Porównanie modeli</a>
+      <a href="#mapa">9. Mapa kodu</a>
+      <a href="#problemy">10. Problemy</a>
+    </nav>
+
+    <div class="content">
+
+      <div class="note">
+        <strong>Do zespołu</strong>
+        To jest instrukcja do kodu — trening należy uruchomić samodzielnie. W repozytorium nie ma wytrenowanych modeli ani wyników; poniższe fragmenty logów pokazują wyłącznie <em>format</em> wyjścia.
+      </div>
+
+      <section class="card" id="zgodnosc">
+        <h2><span class="num">1</span>Zgodność z wymaganiami PDF</h2>
+        <p>PDF projektu wymaga: środowiska stochastycznego (lub sterowania ciągłego), <strong>2 algorytmów różnych klas</strong>, wytrenowania <strong>2 modeli</strong> oraz raportu porównującego proces uczenia i działanie modeli.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Wymaganie</th><th>Realizacja w kodzie</th></tr></thead>
+            <tbody>
+              <tr><td>Środowisko stochastyczne</td><td><code>ALE/Pacman-v5</code> — sticky actions: z prawdopodobieństwem <code>0.25</code> wykonywana jest poprzednia akcja zamiast wybranej (domyślne <code>repeat_action_probability=0.25</code>).</td></tr>
+              <tr><td>Algorytm 1 (klasa: value-based, off-policy)</td><td><strong>Double DQN</strong>: Q-network, replay buffer, sieć target, ε-greedy, strata Huber.</td></tr>
+              <tr><td>Algorytm 2 (klasa: policy-gradient, on-policy)</td><td><strong>A2C</strong> (advantage actor-critic): aktor + krytyk, rollout <var>n</var>-krokowy, GAE, entropia.</td></tr>
+              <tr><td>Trening 2 modeli</td><td><code>uv run python train.py --algo dqn</code> → <code>runs/dqn.pt</code>; <code>uv run python train.py --algo a2c</code> → <code>runs/a2c.pt</code>.</td></tr>
+              <tr><td>Porównanie / ocena</td><td>Wspólna funkcja <code>evaluate</code>: greedy polityka, surowy wynik gry, te same epizody oceniające (ziarno <code>seed + 100000</code>).</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Kod jest celowo minimalny: cała logika (środowisko, sieci, oba algorytmy, ewaluacja, zapis i odtwarzanie) mieści się w jednym pliku <code>train.py</code>.</p>
+      </section>
+
+      <section class="card" id="srodowisko">
+        <h2><span class="num">2</span>Środowisko wg dokumentacji ALE</h2>
+        <p>Dokumentacja: <a href="https://ale.farama.org/environments/pacman/" target="_blank" rel="noopener">ale.farama.org/environments/pacman/</a>. Kod wywołuje:</p>
+        <pre><code>env = gym.make("ALE/Pacman-v5", obs_type="ram", render_mode=render_mode)
+env = FrameStackObservation(env, stack_size=4)</code></pre>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Element</th><th>Wartość / znaczenie</th></tr></thead>
+            <tbody>
+              <tr><td>Identyfikator</td><td><code>ALE/Pacman-v5</code> (rejestracja przez <code>gym.register_envs(ale_py)</code>)</td></tr>
+              <tr><td>Akcje: <code>Discrete(5)</code></td><td><code>0</code> NOOP, <code>1</code> UP, <code>2</code> RIGHT, <code>3</code> LEFT, <code>4</code> DOWN</td></tr>
+              <tr><td>Obserwacja domyślna (docs)</td><td><code>rgb</code>: <code>Box(0, 255, (250, 160, 3), uint8)</code></td></tr>
+              <tr><td>Obserwacja użyta w kodzie</td><td><code>ram</code>: <code>Box(0, 255, (128,), uint8)</code> — 128 bajtów pamięci RAM Atari; mniejszy i szybszy stan niż obraz.</td></tr>
+              <tr><td>Stan wejściowy sieci</td><td>4 kolejne klatki RAM → <code>(4, 128)</code> → spłaszczone <code>512</code> cechy → normalizacja <code>/ 255.0</code> do <code>[0, 1]</code>.</td></tr>
+              <tr><td>Stochastyczność</td><td><code>repeat_action_probability=0.25</code> (domyślne dla v5) — akcja może zostać powtórzona zamiast wybranej; środowisko jest stochastyczne.</td></tr>
+              <tr><td>Frameskip</td><td><code>4</code> (domyślne dla v5) — jeden krok agenta = 4 klatki emulatora.</td></tr>
+              <tr><td>Mody / trudność</td><td>domyślne: <code>mode=0</code>, <code>difficulty=0</code> (nie nadpisujemy).</td></tr>
+              <tr><td>Nagroda</td><td>Surowa nagroda ALE (wynik gry). Do uczenia obcinana do <code>[-1, 1]</code> (standard w DQN/A2C Atari); wszystkie logi <code>return</code>/<code>EVAL</code> i <code>--play</code> używają surowego wyniku.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note">
+          <strong>Dlaczego RAM, a nie RGB?</strong>
+          Dokumentacja przewiduje <code>obs_type="ram" | "rgb" | "grayscale"</code>. RAM jest zgodny z dokumentacją, a przy minimalnym budżecie obliczeniowym (CPU, mały MLP) uczy się znacznie szybciej niż surowe piksele. Stos 4 klatek daje informację o ruchu (pozycje i prędkości obiektów).
+        </div>
+      </section>
+
+      <section class="card" id="pliki">
+        <h2><span class="num">3</span>Pliki projektu i kontrola wersji (uv)</h2>
+        <pre><code>.
+├─ train.py            # cały kod: środowisko, DQN, A2C, ewaluacja, --play, CLI
+├─ instrukcja.html     # ten plik
+├─ pyproject.toml      # projekt, requires-python = "&gt;=3.12,&lt;3.13", zależności
+├─ uv.lock             # zablokowane dokładne wersje wszystkich pakietów
+├─ .python-version     # "3.12" — wersja Pythona wybierana przez uv
+└─ .gitignore          # .venv/, __pycache__/, runs/</code></pre>
+        <p><code>.venv/</code> tworzy <code>uv sync</code>, a <code>runs/</code> powstaje przy pierwszym treningu. Kluczowe zależności w <code>pyproject.toml</code>: <code>gymnasium</code>, <code>ale-py</code>, <code>torch</code>, <code>numpy</code>; ich dokładne wersje są w <code>uv.lock</code>.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Plik / mechanizm uv</th><th>Rola</th></tr></thead>
+            <tbody>
+              <tr><td><code>.python-version</code></td><td>Przypina interpreter do <code>3.12</code>; <code>uv run</code> zawsze korzysta z właściwej wersji.</td></tr>
+              <tr><td><code>requires-python = "&gt;=3.12,&lt;3.13"</code></td><td>Wymusza gałąź 3.12 przy rozwiązywaniu zależności (<code>uv lock</code> / <code>uv sync</code>).</td></tr>
+              <tr><td><code>uv.lock</code></td><td>Reprodukowalne środowisko: <code>uv sync --locked</code> instaluje dokładnie te same wersje.</td></tr>
+              <tr><td><code>uv run python train.py ...</code></td><td>Uruchamia kod w środowisku projektu bez ręcznego aktywowania <code>.venv</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="start">
+        <h2><span class="num">4</span>Szybki start</h2>
+        <p>Wymagany jest zainstalowany <code>uv</code> (<code>uv --version</code>). Polecenia działają w PowerShell, cmd i powłoce bash:</p>
+        <h3>Instalacja środowiska</h3>
+        <pre><code>uv sync</code></pre>
+        <p>Jeśli na maszynie nie ma Pythona 3.12, uv może pobrać go sam; można też jawnie wykonać <code>uv python install 3.12</code>. Do pełnej reprodukcji użyj <code>uv sync --locked</code>.</p>
+
+        <h3>Trening DQN (domyślnie 300 000 kroków)</h3>
+        <pre><code>uv run python train.py --algo dqn</code></pre>
+        <p>Po zakończeniu: ocena na 10 epizodach (<code>[EVAL DQN] ...</code>) i zapis <code>runs/dqn.pt</code>.</p>
+
+        <h3>Trening A2C (domyślnie 500 000 kroków)</h3>
+        <pre><code>uv run python train.py --algo a2c</code></pre>
+        <p>Po zakończeniu: ocena na 10 epizodach (<code>[EVAL A2C] ...</code>) i zapis <code>runs/a2c.pt</code>.</p>
+
+        <h3>Odtworzenie wytrenowanego modelu (okno gry)</h3>
+        <pre><code>uv run python train.py --play runs/dqn.pt
+uv run python train.py --play runs/a2c.pt --episodes 5</code></pre>
+        <p>Tryb <code>--play</code> wymaga środowiska graficznego (okno ALE, <code>render_mode="human"</code>). Polityka jest deterministyczna (greedy).</p>
+
+        <h3>Dłuższy trening / własny checkpoint (przykłady)</h3>
+        <pre><code>uv run python train.py --algo dqn --steps 1000000 --seed 0 --save runs/dqn_s0.pt
+uv run python train.py --algo a2c --steps 1000000 --seed 0 --save runs/a2c_s0.pt
+uv run python train.py --algo dqn --steps 500000 --device cuda</code></pre>
+
+        <div class="note">
+          <strong>CPU / GPU</strong>
+          Domyślny <code>--device auto</code> wybiera <code>cuda</code>, jeśli <code>torch.cuda.is_available()</code>, w przeciwnym razie <code>cpu</code>. Pakiet <code>torch</code> instalowany przez <code>uv sync</code> z PyPI jest wersją CPU — działa bez GPU. Dla CUDA trzeba zainstalować odpowiedni build PyTorcha zgodny z posiadanym sterownikiem (np. przez index URL dla wheeli CUDA).
+        </div>
+      </section>
+
+      <section class="card" id="cli">
+        <h2><span class="num">5</span>Parametry CLI</h2>
+
+        <h3>Wspólne</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Parametr</th><th>Domyślnie</th><th>Znaczenie</th></tr></thead>
+            <tbody>
+              <tr><td><code>--algo {dqn,a2c}</code></td><td><code>dqn</code></td><td>Wybór algorytmu treningu.</td></tr>
+              <tr><td><code>--steps</code></td><td><code>300000</code> (DQN) / <code>500000</code> (A2C)</td><td>Liczba kroków środowiska. A2C wykonuje pełne rolloucie: <code>floor(steps / rollout) * rollout</code> kroków.</td></tr>
+              <tr><td><code>--seed</code></td><td><code>0</code></td><td>Ziarno Pythona, NumPy, PyTorcha, środowiska i oceny.</td></tr>
+              <tr><td><code>--hidden</code></td><td><code>128</code></td><td>Szerokość dwóch warstw ukrytych MLP.</td></tr>
+              <tr><td><code>--lr</code></td><td><code>None</code> → <code>5e-4</code> (DQN) / <code>7e-4</code> (A2C)</td><td>Learning rate optymalizatora Adam.</td></tr>
+              <tr><td><code>--gamma</code></td><td><code>0.99</code></td><td>Współczynnik dyskontowania.</td></tr>
+              <tr><td><code>--device</code></td><td><code>None</code> (auto)</td><td><code>cpu</code>, <code>cuda</code> lub inne urządzenie PyTorcha.</td></tr>
+              <tr><td><code>--save</code></td><td><code>runs/&lt;algo&gt;.pt</code></td><td>Ścieżka zapisu checkpointu.</td></tr>
+              <tr><td><code>--eval-episodes</code></td><td><code>10</code></td><td>Liczba epizodów greedy oceny po treningu.</td></tr>
+              <tr><td><code>--log-every</code></td><td><code>10000</code></td><td>Co ile kroków wypisywany jest wiersz logu.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>DQN</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Parametr</th><th>Domyślnie</th><th>Znaczenie</th></tr></thead>
+            <tbody>
+              <tr><td><code>--buffer</code></td><td><code>100000</code></td><td>Pojemność replay buffer (przechowywany w <code>uint8</code>).</td></tr>
+              <tr><td><code>--batch</code></td><td><code>64</code></td><td>Rozmiar minibatcha.</td></tr>
+              <tr><td><code>--warmup</code></td><td><code>5000</code></td><td>Liczba kroków zbierania danych przed pierwszą aktualizacją gradientu.</td></tr>
+              <tr><td><code>--target-update</code></td><td><code>1000</code></td><td>Co ile aktualizacji kopiowana jest sieć target (<code>target.load_state_dict(q.state_dict())</code>).</td></tr>
+              <tr><td><code>--eps-start</code></td><td><code>1.0</code></td><td>Początkowe ε eksploracji.</td></tr>
+              <tr><td><code>--eps-end</code></td><td><code>0.05</code></td><td>Końcowe ε eksploracji.</td></tr>
+              <tr><td><code>--eps-decay</code></td><td><code>150000</code></td><td>Liczba kroków liniowego spadku ε z <code>eps-start</code> do <code>eps-end</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>A2C</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Parametr</th><th>Domyślnie</th><th>Znaczenie</th></tr></thead>
+            <tbody>
+              <tr><td><code>--rollout</code></td><td><code>32</code></td><td>Liczba kroków zbieranych na jedną aktualizację.</td></tr>
+              <tr><td><code>--gae-lambda</code></td><td><code>0.95</code></td><td>Parametr λ uogólnionej estymaty przewagi (GAE).</td></tr>
+              <tr><td><code>--value-coef</code></td><td><code>0.5</code></td><td>Waga straty krytyka (MSE) w całkowitej stracie.</td></tr>
+              <tr><td><code>--entropy-coef</code></td><td><code>0.01</code></td><td>Waga entropii polityki (bonus eksploracyjny).</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Tryb <code>--play</code></h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Parametr</th><th>Domyślnie</th><th>Znaczenie</th></tr></thead>
+            <tbody>
+              <tr><td><code>--play CHECKPOINT</code></td><td><code>None</code></td><td>Pomija trening; wczytuje checkpoint i renderuje grę w oknie.</td></tr>
+              <tr><td><code>--episodes</code></td><td><code>3</code></td><td>Liczba epizodów do zagrania w trybie <code>--play</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="algorytmy">
+        <h2><span class="num">6</span>Jak działa kod</h2>
+        <p>Oba algorytmy korzystają z tego samego środowiska, tej samej reprezentacji stanu (4×128 RAM → 512 cech) i tej samej funkcji oceny. Różnią się klasą: DQN uczy funkcję wartości akcji i jest off-policy, A2C uczy politykę i krytyka w trybie on-policy.</p>
+
+        <div class="grid2">
+          <div class="mini">
+            <h3><span class="tag yellow">1</span>DQN — value-based, off-policy</h3>
+            <ul>
+              <li><strong>Sieć:</strong> <code>MLP(512 → 128 → 128 → 5)</code> zwraca <code>Q(s, a)</code> dla 5 akcji.</li>
+              <li><strong>Replay buffer:</strong> 100 000 przejść <code>(s, a, r, s', terminated)</code>; losowe minibatche 64.</li>
+              <li><strong>Polityka zachłanna:</strong> ε-greedy z liniowym spadkiem ε <code>1.0 → 0.05</code> przez 150 000 kroków, potem ε = 0.05.</li>
+              <li><strong>Cel (Double DQN):</strong> akcję wybiera sieć online, wartość liczy sieć target.</li>
+              <li><strong>Strata:</strong> Huber (<code>smooth_l1_loss</code>) między <code>Q(s,a)</code> a celem; gradient clipping 10; Adam (<code>lr=5e-4</code>).</li>
+              <li><strong>Target network:</strong> twarda kopia sieci online co 1000 aktualizacji.</li>
+            </ul>
+          </div>
+          <div class="mini">
+            <h3><span class="tag">2</span>A2C — policy-gradient, on-policy (actor-critic)</h3>
+            <ul>
+              <li><strong>Sieć:</strong> wspólny trunk <code>512 → 128 → 128</code> + głowa aktora (5 logitów) i krytyka (1 wartość <code>V(s)</code>).</li>
+              <li><strong>Próbkowanie:</strong> akcja z rozkładu <code>Categorical(logits=actor(s))</code>.</li>
+              <li><strong>Rollout:</strong> 32 kroki; może przekraczać granice epizodów (maska terminalna).</li>
+              <li><strong>GAE(γ=0.99, λ=0.95):</strong> przewagi z bootstrapem <code>V(s_last)</code> na końcu rolloutu i zerowaniem przy <code>terminated</code>.</li>
+              <li><strong>Strata:</strong> polityka + 0.5·MSE krytyka − 0.01·entropia; normalizacja przewag; gradient clipping 0.5; Adam (<code>lr=7e-4</code>).</li>
+              <li><strong>Aktualizacja:</strong> po każdym rolloutcie (on-policy — dane nie są przechowywane między aktualizacjami).</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3>DQN — przebieg pętli treningowej</h3>
+        <ol>
+          <li><code>obs = env.reset(seed)</code>; dla każdego kroku wybierz akcję ε-greedy na podstawie <code>q(s)</code>.</li>
+          <li>Wykonaj <code>env.step(a)</code>, dodaj <code>(s, a, clip(r), s', terminated)</code> do bufora.</li>
+          <li>Jeśli epizod się skończył (<code>terminated or truncated</code>), zapisz statystyki i zresetuj środowisko.</li>
+          <li>Po <code>warmup</code> kroków: pobierz minibatch, policz cel Double DQN:
+            <div class="formula">y = r + γ · (1 − d) · Q<sub>target</sub>(s', argmax<sub>a'</sub> Q<sub>online</sub>(s', a'))</div>
+            i zaktualizuj <code>q</code> strata Huber.</li>
+          <li>Co <code>target-update</code> aktualizacji skopiuj parametry <code>q</code> do <code>target</code>.</li>
+          <li>Po treningu: greedy ocena na <code>--eval-episodes</code> epizodach, zapis checkpointu.</li>
+        </ol>
+
+        <h3>A2C — przebieg pętli treningowej</h3>
+        <ol>
+          <li>Zbierz <code>rollout</code> kroków: dla każdego <code>s</code> policz logity i <code>V(s)</code>, próbkuj akcję, wykonaj <code>env.step(a)</code>; zapamiętaj <code>log π(a|s)</code>, entropię, <code>V(s)</code>, nagrodę i flagę <code>terminated</code>.</li>
+          <li>Po rolloutcie policz <code>V(s_last)</code> (bootstrap) i wstecznie GAE:
+            <div class="formula">δ<sub>t</sub> = r<sub>t</sub> + γ · V(s<sub>t+1</sub>) · (1 − done<sub>t</sub>) − V(s<sub>t</sub>)<br>
+            A<sub>t</sub> = δ<sub>t</sub> + γ · λ · (1 − done<sub>t</sub>) · A<sub>t+1</sub></div>
+          </li>
+          <li>Cel krytyka: <code>R<sub>t</sub> = A<sub>t</sub> + V(s<sub>t</sub>)</code>; normalizuj przewagi: <code>Â = (A − mean(A)) / (std(A) + 1e-8)</code>.</li>
+          <li>Minimalizuj stratę:
+            <div class="formula">L = −mean( log π(a<sub>t</sub>|s<sub>t</sub>) · Â<sub>t</sub> ) + 0.5 · MSE( V(s<sub>t</sub>), R<sub>t</sub> ) − 0.01 · mean( H(π(·|s<sub>t</sub>)) )</div>
+            z gradient clippingiem 0.5.</li>
+          <li>Powtarzaj do wyczerpania <code>--steps</code>; na końcu greedy ocena i zapis checkpointu.</li>
+        </ol>
+
+        <h3>Wspólne elementy</h3>
+        <ul>
+          <li><strong>Nagroda do uczenia:</strong> <code>clip(reward, -1, 1)</code>. wszystkie nagrody w Pacmanie są nieujemne, więc w praktyce jest to <code>{0, 1}</code>; zapobiega to dominacji rzadkich dużych nagród i stabilizuje wartości.</li>
+          <li><strong>Ocena:</strong> osobne środowisko <code>eval_env</code>, polityka greedy (deterministyczna), surowy wynik gry; epizody <code>i</code> są resetowane z ziarnem <code>seed + 100000 + i</code> (powtarzalne).</li>
+          <li><strong>Zapis:</strong> <code>torch.save</code> ze słownikiem <code>algo</code>, <code>hidden</code>, <code>obs_shape</code>, <code>state_dict</code>, <code>steps</code>, <code>seed</code>.</li>
+        </ul>
+      </section>
+
+      <section class="card" id="logi">
+        <h2><span class="num">7</span>Logi, checkpointy i interpretacja wyników</h2>
+        <p>Przykładowy <em>format</em> logu (liczby są ilustracyjne — nie są wynikiem treningu):</p>
+        <pre><code>[DQN] env=ALE/Pacman-v5 obs=(4, 128) steps=300000 device=cpu lr=0.0005
+[DQN] step    10000/300000 | eps 0.937 | return(50)    18.4 | len  451.2 | loss 0.0213 |   420 steps/s
+...
+[EVAL DQN] 10 ep | score mean 000.0 +/- 00.0 | min 0 | max 0 | len 000
+[SAVE] DQN -&gt; runs\dqn.pt</code></pre>
+        <pre><code>[A2C] env=ALE/Pacman-v5 obs=(4, 128) steps=500000 device=cpu lr=0.0007
+[A2C] step    10000/500000 | return(50)    19.1 | len  455.0 | loss 0.8120 (pi -0.012, v 1.630) | ent 1.412 |   380 steps/s
+...
+[EVAL A2C] 10 ep | score mean 000.0 +/- 00.0 | min 0 | max 0 | len 000
+[SAVE] A2C -&gt; runs\a2c.pt</code></pre>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Pole</th><th>Znaczenie</th></tr></thead>
+            <tbody>
+              <tr><td><code>step</code></td><td>Liczba kroków środowiska wykonanych od początku treningu.</td></tr>
+              <tr><td><code>eps</code> (DQN)</td><td>Bieżące ε eksploracji.</td></tr>
+              <tr><td><code>return(50)</code></td><td>Średni <strong>surowy</strong> wynik (score) z ostatnich 50 zakończonych epizodów; <code>nan</code>, dopóki nie zakończy się pierwszy epizod.</td></tr>
+              <tr><td><code>len</code></td><td>Średnia długość epizodu w krokach agenta (frameskip = 4).</td></tr>
+              <tr><td><code>loss</code></td><td>Średnia strata treningowa (DQN: Huber; A2C: całkowita, z rozbiciem na <code>pi</code> i <code>v</code>).</td></tr>
+              <tr><td><code>ent</code> (A2C)</td><td>Średnia entropia polityki — miara eksploracji (maksimum dla 5 akcji to ok. 1,609).</td></tr>
+              <tr><td><code>steps/s</code></td><td>Przepustowość treningu (zależna od CPU/GPU).</td></tr>
+              <tr><td><code>[EVAL ...]</code></td><td>Wynik greedy na <code>--eval-episodes</code> epizodach: średnia ± odchylenie standardowe, min, max, średnia długość.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note">
+          <strong>Checkpoint</strong>
+          <code>runs/dqn.pt</code> lub <code>runs/a2c.pt</code>. Zawiera <code>algo</code> (<code>"dqn"</code>/<code>"a2c"</code>), <code>hidden</code>, <code>obs_shape</code>, <code>state_dict</code> oraz metadane <code>steps</code> i <code>seed</code>. <code>--play</code> sam rozpoznaje algorytm na podstawie pola <code>algo</code>.
+        </div>
+      </section>
+
+      <section class="card" id="porownanie">
+        <h2><span class="num">8</span>Jak porównać modele (do raportu)</h2>
+        <p>Kod nie narzuca wspólnego budżetu kroków — domyślne wartości (300 tys. dla DQN, 500 tys. dla A2C) są jedynie punktem startowym. Aby porównanie było uczciwe, użyj tego samego budżetu, tych samych ziaren i tej samej liczby epizodów oceny:</p>
+        <pre><code>uv run python train.py --algo dqn --steps 500000 --seed 0 --save runs/dqn_s0.pt
+uv run python train.py --algo a2c --steps 500000 --seed 0 --save runs/a2c_s0.pt
+uv run python train.py --algo dqn --steps 500000 --seed 1 --save runs/dqn_s1.pt
+uv run python train.py --algo a2c --steps 500000 --seed 1 --save runs/a2c_s1.pt</code></pre>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Cecha</th><th>DQN</th><th>A2C</th></tr></thead>
+            <tbody>
+              <tr><td>Klasa algorytmu</td><td>value-based, off-policy</td><td>policy-gradient (actor-critic), on-policy</td></tr>
+              <tr><td>Co jest uczone</td><td><code>Q(s,a)</code> dla 5 akcji</td><td>polityka <code>π(a|s)</code> + krytyk <code>V(s)</code></td></tr>
+              <tr><td>Dane</td><td>replay buffer 100 000, minibatch 64</td><td>rollout 32 kroki, dane jednorazowe</td></tr>
+              <tr><td>Eksploracja</td><td>ε-greedy (ε 1.0 → 0.05)</td><td>próbkowanie z polityki + bonus entropii 0.01</td></tr>
+              <tr><td>Aktualizacja</td><td>co krok po warmupie (5000)</td><td>co 32 kroki</td></tr>
+              <tr><td>Koszt pamięci</td><td>bufor ~51 MB (uint8) + sieci</td><td>tylko rollout 32 kroków + sieć</td></tr>
+              <tr><td>Metryki z logów</td><td><code>return(50)</code>, <code>len</code>, <code>loss</code>, <code>eps</code></td><td><code>return(50)</code>, <code>len</code>, <code>loss</code>, <code>ent</code></td></tr>
+              <tr><td>Wynik końcowy</td><td colspan="2"><code>[EVAL ...]</code>: średni surowy score ± std, min, max, średnia długość epizodu</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="warn">
+          <strong>Oczekiwania</strong>
+          To jest wersja minimalna (mały MLP, obserwacja RAM, pojedyncze środowisko, ograniczony budżet kroków). Przy domyślnych ustawieniach wyniki mogą być skromne i mocno zależeć od liczby kroków oraz ziarna. Do raportu opisz: przebieg <code>return(50)</code> w czasie, końcowe <code>EVAL</code>, różnice w stabilności i czasie treningu oraz wpływ <code>--steps</code>, <code>--seed</code> i <code>--hidden</code>. Pełniejsze wyniki zwykle wymagają zwiększenia <code>--steps</code> (rzędu milionów) lub dłuższego treningu na GPU.
+        </div>
+      </section>
+
+      <section class="card" id="mapa">
+        <h2><span class="num">9</span>Mapa kodu (<code>train.py</code>)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Symbol</th><th>Rola</th></tr></thead>
+            <tbody>
+              <tr><td><code>make_env</code></td><td>Tworzy <code>ALE/Pacman-v5</code> z <code>obs_type="ram"</code>, opcjonalnym renderowaniem i stosem 4 klatek.</td></tr>
+              <tr><td><code>as_tensor</code></td><td>Konwersja obserwacji <code>uint8</code> do tensora <code>float32</code> w <code>[0,1]</code>, spłaszczenie do 512 cech.</td></tr>
+              <tr><td><code>build_model</code></td><td>Wybiera <code>MLP</code> (DQN) albo <code>ActorCritic</code> (A2C) na podstawie <code>algo</code>.</td></tr>
+              <tr><td><code>greedy_action</code></td><td>Akcja <code>argmax</code> logitów/Q bez gradientów (trening ε-greedy, ocena, <code>--play</code>).</td></tr>
+              <tr><td><code>evaluate</code></td><td>Greedy ocena na surowym wyniku; wypisuje <code>[EVAL ...]</code>.</td></tr>
+              <tr><td><code>MLP</code></td><td>Q-network: <code>512 → hidden → hidden → 5</code>.</td></tr>
+              <tr><td><code>ActorCritic</code></td><td>Wspólny trunk + głowa aktora (logity) + głowa krytyka (<code>V(s)</code>).</td></tr>
+              <tr><td><code>ReplayBuffer</code></td><td>Bufor cykliczny w <code>uint8</code>; <code>add</code> i losowe <code>sample</code>.</td></tr>
+              <tr><td><code>train_dqn</code></td><td>Pętla Double DQN, logowanie, ocena końcowa.</td></tr>
+              <tr><td><code>train_a2c</code></td><td>Pętla A2C (rollout, GAE, strata aktor–krytyk), logowanie, ocena końcowa.</td></tr>
+              <tr><td><code>save_checkpoint</code></td><td>Zapis modelu i metadanych do pliku <code>.pt</code>.</td></tr>
+              <tr><td><code>play</code></td><td>Wczytanie checkpointu i greedy rozgrywka z renderowaniem.</td></tr>
+              <tr><td><code>parse_args</code> / <code>main</code></td><td>Parsowanie CLI, ustawienie ziaren, wybór treningu lub <code>--play</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="problemy">
+        <h2><span class="num">10</span>Typowe problemy</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Objaw</th><th>Rozwiązanie</th></tr></thead>
+            <tbody>
+              <tr><td><code>uv: command not found</code></td><td>Zainstaluj uv zgodnie z dokumentacją <a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">docs.astral.sh/uv</a> i otwórz nowy terminal.</td></tr>
+              <tr><td>Brak Pythona 3.12</td><td><code>uv python install 3.12</code>, potem <code>uv sync</code>. Nie zmieniaj <code>.python-version</code> bez aktualizacji <code>pyproject.toml</code> i <code>uv lock</code>.</td></tr>
+              <tr><td>Inna wersja pakietów niż w repozytorium</td><td>Użyj <code>uv sync --locked</code>; nie instaluj pakietów globalnie przez <code>pip</code>.</td></tr>
+              <tr><td><code>--play</code> nie otwiera okna</td><td>Tryb <code>--play</code> wymaga środowiska graficznego i <code>render_mode="human"</code>; nie działa na serwerze bez ekranu.</td></tr>
+              <tr><td>Trening jest wolny</td><td>Domyślnie trening działa na CPU (jeśli CUDA nie jest dostępna). Zmniejsz <code>--steps</code> lub <code>--hidden</code>, albo użyj PyTorcha z CUDA i <code>--device cuda</code>.</td></tr>
+              <tr><td><code>return(50) nan</code> na początku</td><td>Normalne: w oknie ostatnich 50 epizodów nie zakończył się jeszcze żaden epizod. Poczekaj na pierwszy <code>terminated</code>.</td></tr>
+              <tr><td>Brak katalogu <code>runs/</code></td><td>Tworzony automatycznie przy zapisie checkpointu (<code>save_checkpoint</code>).</td></tr>
+              <tr><td>Inne wyniki przy tym samym <code>--seed</code></td><td>Upewnij się, że używasz tej samej wersji PyTorcha i sprzętu (CPU/GPU); drobne różnice numeryczne są możliwe.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</main>
+
+<footer>
+  Instrukcja do projektu ZMUM 2026/2027 · kod: <code>train.py</code> · dokumentacja środowiska: <a href="https://ale.farama.org/environments/pacman/" target="_blank" rel="noopener">ALE/Pacman</a> · zarządzanie środowiskiem: <a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">uv</a>
+</footer>
+
+</body>
+</html>
